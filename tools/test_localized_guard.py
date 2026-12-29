@@ -106,6 +106,22 @@ class LocalizedGuardTests(unittest.TestCase):
     def test_current_workflow_contract(self) -> None:
         validate_workflow(PROJECT / ".github/workflows/localized.yml")
 
+    def test_workflow_rejects_capital_suffixes_without_echoing_names(self) -> None:
+        path = self.root / "candidate.yml"
+        workflow = (PROJECT / ".github/workflows/localized.yml").read_text()
+        for label in ("ExampleX", "RegionABC"):
+            for source, candidate in (
+                ("title", workflow.replace("name: Localized Batch", f"name: {label} Batch", 1)),
+                ("comment", workflow + f"\n# {label}\n"),
+            ):
+                with self.subTest(source=source, label=label):
+                    path.write_text(candidate)
+                    with self.assertRaisesRegex(ContractError, "generic") as error:
+                        validate_workflow(path)
+                    self.assertNotIn(label, str(error.exception))
+        path.write_text(workflow + "\n# Weekly Job / RESULT_ID / SystemExit\n")
+        validate_workflow(path)
+
     def test_workflow_rejects_destination_secret(self) -> None:
         path = self.root / "bad.yml"
         path.write_text((PROJECT / ".github/workflows/localized.yml").read_text()

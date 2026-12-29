@@ -96,7 +96,10 @@ def emit_output(path: Path, **values: str) -> None:
 
 def validate_workflow(path: Path) -> None:
     content = path.read_text(encoding="utf-8")
-    require(not re.search(r"[\u3400-\u9fff]", content), "Workflow labels must remain generic")
+    # Check comments too. Match a capital suffix on a title-cased word,
+    # without listing individual names or rejecting class names like SystemExit.
+    require(not re.search(r"[\u3400-\u9fff]|[A-Z][a-z]+[A-Z](?![a-z])", content),
+            "Workflow labels must remain generic")
     require(content.count("\njobs:\n") == 1, "Unexpected workflow structure")
     header, jobs = content.split("\njobs:\n", 1)
     require("secrets." not in header, "Global secrets are unavailable")
@@ -105,7 +108,7 @@ def validate_workflow(path: Path) -> None:
     require("\n  persist:\n" in content, "Missing persistence job")
     execute, persist = content.split("\n  persist:\n", 1)
     require(not any(value in content for value in (
-        "DELIVERY_", "kc_headline.delivery", "tools.private_batch", "payload/runtime.enc", "GateX",
+        "DELIVERY_", "kc_headline.delivery", "tools.private_batch", "payload/runtime.enc",
     )), "Downstream source contract must remain isolated")
     require(set(re.findall(r"secrets\.([A-Z_]+)", execute)) == {"BUNDLE_KEY", "SERVICE_TOKEN"},
             "Unexpected execution secret set")
